@@ -1,13 +1,14 @@
 <?php
 
-require_once ("../Spyc.php");
+use Mustangostang\Spyc;
+use WP_CLI\Tests\TestCase;
 
-class ParseTest extends PHPUnit_Framework_TestCase {
+class ParseTest extends TestCase {
 
     protected $yaml;
 
-    protected function setUp() {
-      $this->yaml = spyc_load_file('../spyc.yaml');
+    protected function set_up(): void {
+      $this->yaml = spyc_load_file(dirname(__DIR__) . '/spyc.yaml');
     }
 
     public function testMergeHashKeys() {
@@ -15,19 +16,19 @@ class ParseTest extends PHPUnit_Framework_TestCase {
         array ('step' => array('instrument' => 'Lasik 2000', 'pulseEnergy' => 5.4, 'pulseDuration' => 12, 'repetition' => 1000, 'spotSize' => '1mm')),
         array ('step' => array('instrument' => 'Lasik 2000', 'pulseEnergy' => 5.4, 'pulseDuration' => 12, 'repetition' => 1000, 'spotSize' => '2mm')),
       );
-      $Actual = spyc_load_file ('indent_1.yaml');
+      $Actual = spyc_load_file (__DIR__ . '/indent_1.yaml');
       $this->assertEquals ($Expected, $Actual['steps']);
     }
 
     public function testDeathMasks() {
       $Expected = array ('sad' => 2, 'magnificent' => 4);
-      $Actual = spyc_load_file ('indent_1.yaml');
+      $Actual = spyc_load_file (__DIR__ . '/indent_1.yaml');
       $this->assertEquals ($Expected, $Actual['death masks are']);
     }
 
     public function testDevDb() {
       $Expected = array ('adapter' => 'mysql', 'host' => 'localhost', 'database' => 'rails_dev');
-      $Actual = spyc_load_file ('indent_1.yaml');
+      $Actual = spyc_load_file (__DIR__ . '/indent_1.yaml');
       $this->assertEquals ($Expected, $Actual['development']);
     }
 
@@ -49,11 +50,11 @@ class ParseTest extends PHPUnit_Framework_TestCase {
     }
 
     public function testMappingsBooleanTrue() {
-      $this->assertSame (true, $this->yaml['True']);
+      $this->assertTrue ($this->yaml['True']);
     }
 
     public function testMappingsBooleanFalse() {
-      $this->assertSame (false, $this->yaml['False']);
+      $this->assertFalse ($this->yaml['False']);
     }
 
     public function testMappingsZero() {
@@ -61,7 +62,7 @@ class ParseTest extends PHPUnit_Framework_TestCase {
     }
 
     public function testMappingsNull() {
-      $this->assertSame (null, $this->yaml['Null']);
+      $this->assertNull ($this->yaml['Null']);
     }
 
     public function testMappingsNotNull() {
@@ -327,12 +328,12 @@ dog', $this->yaml['many_lines']);
     }
 
     public function testKeysInMappedValueException() {
-        $this->setExpectedException('Exception');
+        $this->expectException(\Exception::class);
         Spyc::YAMLLoad('x: y: z:');
     }
 
     public function testKeysInValueException() {
-        $this->setExpectedException('Exception');
+        $this->expectException(\Exception::class);
         Spyc::YAMLLoad('x: y: z');
     }
 
@@ -341,45 +342,45 @@ dog', $this->yaml['many_lines']);
     }
 
     public function testAngleQuotes() {
-      $Quotes = Spyc::YAMLLoad('quotes.yaml');
+      $Quotes = Spyc::YAMLLoad(__DIR__ . '/quotes.yaml');
       $this->assertEquals (array ('html_tags' => array ('<br>', '<p>'), 'html_content' => array ('<p>hello world</p>', 'hello<br>world'), 'text_content' => array ('hello world')),
           $Quotes);
     }
 
     public function testFailingColons() {
-      $Failing = Spyc::YAMLLoad('failing1.yaml');
+      $Failing = Spyc::YAMLLoad(__DIR__ . '/failing1.yaml');
       $this->assertSame (array ('MyObject' => array ('Prop1' => array ('key1:val1'))),
           $Failing);
     }
 
     public function testQuotesWithComments() {
       $Expected = 'bar';
-      $Actual = spyc_load_file ('comments.yaml');
+      $Actual = spyc_load_file (__DIR__ . '/comments.yaml');
       $this->assertEquals ($Expected, $Actual['foo']);
     }
 
     public function testArrayWithComments() {
       $Expected = array ('x', 'y', 'z');
-      $Actual = spyc_load_file ('comments.yaml');
+      $Actual = spyc_load_file (__DIR__ . '/comments.yaml');
       $this->assertEquals ($Expected, $Actual['arr']);
     }
 
     public function testAfterArrayWithKittens() {
       $Expected = 'kittens';
-      $Actual = spyc_load_file ('comments.yaml');
+      $Actual = spyc_load_file (__DIR__ . '/comments.yaml');
       $this->assertEquals ($Expected, $Actual['bar']);
     }
 
     // Plain characters http://www.yaml.org/spec/1.2/spec.html#id2789510
     public function testKai() {
       $Expected = array('-example' => 'value');
-      $Actual = spyc_load_file ('indent_1.yaml');
+      $Actual = spyc_load_file (__DIR__ . '/indent_1.yaml');
       $this->assertEquals ($Expected, $Actual['kai']);
     }
 
     public function testKaiList() {
       $Expected = array ('-item', '-item', '-item');
-      $Actual = spyc_load_file ('indent_1.yaml');
+      $Actual = spyc_load_file (__DIR__ . '/indent_1.yaml');
       $this->assertEquals ($Expected, $Actual['kai_list_of_items']);
     }
 

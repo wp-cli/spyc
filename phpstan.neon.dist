@@ -1,0 +1,13 @@
+includes:
+  - phpstan-baseline.neon
+
+parameters:
+  level: 5
+  paths:
+    - src
+    - includes
+    - Spyc.php
+    - tests
+  scanFiles:
+    - vendor/wp-cli/wp-cli-tests/tests/includes/TestCase.php
+  treatPhpDocTypesAsCertain: false

@@ -1,0 +1,14 @@
+name: Code Quality Checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+  schedule:
+    - cron: '17 2 * * *' # Run every day on a seemly random time.
+
+jobs:
+  code-quality:
+    uses: wp-cli/.github/.github/workflows/reusable-code-quality.yml@main

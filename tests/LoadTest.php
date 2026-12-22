@@ -1,8 +1,9 @@
 <?php
 
-require_once ("../Spyc.php");
+use Mustangostang\Spyc;
+use WP_CLI\Tests\TestCase;
 
-class LoadTest extends PHPUnit_Framework_TestCase {
+class LoadTest extends TestCase {
     public function testQuotes() {
         $test_values = array(
             "adjacent '''' \"\"\"\" quotes.",
@@ -15,5 +16,11 @@ class LoadTest extends PHPUnit_Framework_TestCase {
             $yaml_loaded = Spyc::YAMLLoad ($dump);
             $this->assertEquals ($yaml, $yaml_loaded);
         }
+    }
+
+    public function testLegacyClassAlias() {
+        require_once dirname(__DIR__) . '/Spyc.php';
+        $this->assertTrue(class_exists('Spyc', false));
+        $this->assertInstanceOf(Spyc::class, new \Spyc());
     }
 }
