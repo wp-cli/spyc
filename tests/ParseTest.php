@@ -505,4 +505,156 @@ dog', $this->yaml['many_lines']);
         Spyc::YAMLLoadString($literal)
       );
     }
+
+    public function testUnknownAliasThrowsExceptionWithoutOutput() {
+      $this->expectException(\Exception::class);
+      $this->expectExceptionMessage('Bad group name: missing.');
+      Spyc::YAMLLoadString("foo: *missing\n");
+    }
+
+    public function testDanglingAliasThrowsException() {
+      $this->expectException(\Exception::class);
+      $this->expectExceptionMessage('Bad group name: b.');
+      Spyc::YAMLLoadString("a:\n  b: &b\n    x: 1\na: scalar\nc: *b\n");
+    }
+
+    public function testAliasDoesNotLeakAcrossLoadsOnSameInstance() {
+      $spyc = new Spyc();
+      $this->assertSame(
+        array('base' => array('a' => 1), 'copy' => array('a' => 1)),
+        $spyc->load("base: &base\n  a: 1\ncopy: *base\n")
+      );
+
+      $this->expectException(\Exception::class);
+      $this->expectExceptionMessage('Bad group name: base.');
+      $spyc->load("copy: *base\n");
+    }
+
+    public function testAliasExpansionLimitPreventsBillionLaughs() {
+      $yaml = "a: &a\n" . str_repeat("  - lol\n", 10);
+      $levels = array('a', 'b', 'c', 'd', 'e', 'f', 'g');
+      for ($i = 1; $i < count($levels); $i++) {
+        $prev = $levels[$i - 1];
+        $curr = $levels[$i];
+        $yaml .= "{$curr}: &{$curr}\n" . str_repeat("  - *{$prev}\n", 10);
+      }
+
+      $this->expectException(\Exception::class);
+      $this->expectExceptionMessage('YAML alias expansion limit exceeded.');
+      Spyc::YAMLLoadString($yaml);
+    }
+
+    public function testSelfReferentialAliasExpansionIsBounded() {
+      $yaml = "a: &a\n  - seed\n" . str_repeat("  - *a\n", 25);
+
+      $this->expectException(\Exception::class);
+      $this->expectExceptionMessage('YAML alias expansion limit exceeded.');
+      Spyc::YAMLLoadString($yaml);
+    }
+
+    public function testMergeKeyWithNonArrayValueIsIgnored() {
+      $this->assertSame(
+        array('b' => array('k' => 1)),
+        Spyc::YAMLLoadString("b:\n  k: 1\n  <<: scalar\n")
+      );
+      $this->assertSame(
+        array('a' => '', 'b' => array('k' => 1)),
+        Spyc::YAMLLoadString("a: &empty\nb:\n  k: 1\n  <<: *empty\n")
+      );
+    }
+
+    public function testInlineQuotedStringsPreserveBackreferencesAndPlaceholders() {
+      $this->assertSame(
+        array('foo' => array('$1', '$0', 'a\\\\b', '\\1')),
+        Spyc::YAMLLoadString("foo: ['\$1', '\$0', 'a\\\\b', '\\1']\n")
+      );
+      $this->assertSame(
+        array('foo' => array('a' => '$1', 'b' => '$0')),
+        Spyc::YAMLLoadString("foo: {a: '\$1', b: \"\$0\"}\n")
+      );
+      $this->assertSame(
+        array('foo' => array('YAMLString', 'other')),
+        Spyc::YAMLLoadString("foo: ['YAMLString', 'other']\n")
+      );
+      $this->assertSame(
+        array('foo' => array('YAMLString', 'a', array('b'))),
+        Spyc::YAMLLoadString("foo: [YAMLString, \"a\", [b]]\n")
+      );
+      $this->assertSame(
+        array('foo' => array('YAMLString', array(array('other')))),
+        Spyc::YAMLLoadString("foo: ['YAMLString', [['other']]]\n")
+      );
+      $this->assertSame(
+        array('foo' => array('YAMLPlaceholder_String0_', 'a')),
+        Spyc::YAMLLoadString("foo: [YAMLPlaceholder_String0_, \"a\"]\n")
+      );
+      $this->assertSame(
+        array('foo' => array('YAMLEmpty', '', '')),
+        Spyc::YAMLLoadString("foo: [YAMLEmpty, \"\", '']\n")
+      );
+    }
+
+    public function testTrailingLiteralBlockAtEndOfInput() {
+      $this->assertSame(array('foo' => ''), Spyc::YAMLLoadString('foo: |'));
+      $this->assertSame(array('foo' => ''), Spyc::YAMLLoadString('foo: >'));
+    }
+
+    public function testRevertLiteralPlaceHolderIgnoresNonStrings() {
+      $this->assertSame(array('a' => null), Spyc::YAMLLoadString("a: null # |\n"));
+
+      $spyc = new Spyc();
+      $this->assertSame(
+        array(null, 0, false, 'hello'),
+        $spyc->revertLiteralPlaceHolder(array(null, 0, false, '___YAML_Literal_Block___'), "hello\n")
+      );
+    }
+
+    public function testEmptyInlineSequenceAndZeroLineDoNotEmitNullEntry() {
+      $this->assertSame(array(), Spyc::YAMLLoadString('[]'));
+      $this->assertSame(array(), Spyc::YAMLLoadString('0'));
+      $this->assertSame(array('foo' => ''), Spyc::YAMLLoadString("foo:\n  []"));
+    }
+
+    public function testInlineCommentRequiresPrecedingWhitespace() {
+      $this->assertSame(
+        array('url' => 'https://example.com/#section'),
+        Spyc::YAMLLoadString("url: https://example.com/#section\n")
+      );
+      $this->assertSame(
+        array('url' => 'https://example.com/#section'),
+        Spyc::YAMLLoadString("url: https://example.com/#section # trailing comment\n")
+      );
+      $this->assertSame(
+        array('tag' => 'foo#bar'),
+        Spyc::YAMLLoadString("tag: foo#bar\n")
+      );
+    }
+
+    public function testEmbeddedAmpersandAsteriskAndBracketsAreNotAliases() {
+      $this->assertSame(
+        array('url' => 'https://example.com/?a=1&foo'),
+        Spyc::YAMLLoadString("url: https://example.com/?a=1&foo\n")
+      );
+      $this->assertSame(
+        array('expr' => '2*3'),
+        Spyc::YAMLLoadString("expr: 2*3\n")
+      );
+      $this->assertSame(
+        array('foo' => array('*bar')),
+        Spyc::YAMLLoadString("foo: [*bar]\n")
+      );
+      $this->assertSame(
+        array('foo' => array('*bar')),
+        Spyc::YAMLLoadString("foo: [ *bar]\n")
+      );
+    }
+
+    public function testAnchorNamesPreservePreviouslySupportedNonFlowCharacters() {
+      foreach (array('a^b', 'a`b', 'a\\b') as $name) {
+        $this->assertSame(
+          array('base' => array('k' => 'v'), 'copy' => array('k' => 'v')),
+          Spyc::YAMLLoadString("base: &{$name}\n  k: v\ncopy: *{$name}\n")
+        );
+      }
+    }
 }

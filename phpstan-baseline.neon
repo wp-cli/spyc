@@ -1,12 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Variable \$argv might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: Spyc.php
-
-		-
 			message: '#^Parameter \#2 \$indent of static method Mustangostang\\Spyc\:\:YAMLDump\(\) expects int, false given\.$#'
 			identifier: argument.type
 			count: 1
@@ -73,19 +67,7 @@ parameters:
 			path: src/Spyc.php
 
 		-
-			message: '#^Parameter \#2 \$characters of function rtrim expects string, int given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Spyc.php
-
-		-
 			message: '#^Variable \$string might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: src/Spyc.php
-
-		-
-			message: '#^Variable \$value might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1
 			path: src/Spyc.php
