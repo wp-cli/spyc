@@ -1,13 +1,14 @@
 <?php
 
-require_once ("../Spyc.php");
+use Mustangostang\Spyc;
+use WP_CLI\Tests\TestCase;
 
-class IndentTest extends PHPUnit_Framework_TestCase {
+class IndentTest extends TestCase {
 
     protected $Y;
 
-    protected function setUp() {
-        $this->Y = Spyc::YAMLLoad("indent_1.yaml");
+    protected function set_up(): void {
+        $this->Y = Spyc::YAMLLoad(__DIR__ . '/indent_1.yaml');
     }
 
     public function testIndent_1() {

@@ -2,25 +2,54 @@
     "name": "wp-cli/mustangostang-spyc",
     "description": "A simple YAML loader/dumper class for PHP (WP-CLI fork)",
     "type": "library",
-    "homepage": "https://github.com/mustangostang/spyc/",
-    "authors" : [{
-        "name": "mustangostang",
-        "email": "vlad.andersen@gmail.com"
-    }],
+    "homepage": "https://github.com/wp-cli/spyc",
+    "authors": [
+        {
+            "name": "mustangostang",
+            "email": "vlad.andersen@gmail.com"
+        }
+    ],
     "license": "MIT",
     "require": {
-        "php": ">=5.3.1"
-    },
-    "autoload": {
-        "psr-4": { "Mustangostang\\": "src/" },
-        "files": [ "includes/functions.php" ]
+        "php": ">=7.2.24"
     },
     "require-dev": {
-        "phpunit/phpunit": "4.3.*@dev"
+        "wp-cli/wp-cli-tests": "^5"
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "johnpbloch/wordpress-core-installer": true,
+            "phpstan/extension-installer": true
+        },
+        "lock": false,
+        "sort-packages": true
     },
     "extra": {
         "branch-alias": {
-            "dev-master": "0.5.x-dev"
+            "dev-master": "0.6.x-dev"
         }
+    },
+    "autoload": {
+        "psr-4": {
+            "Mustangostang\\": "src/"
+        },
+        "files": [
+            "includes/functions.php"
+        ]
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "scripts": {
+        "lint": "run-linter-tests",
+        "phpcs": "run-phpcs-tests",
+        "phpstan": "run-phpstan-tests",
+        "phpunit": "run-php-unit-tests",
+        "test": [
+            "@lint",
+            "@phpcs",
+            "@phpstan",
+            "@phpunit"
+        ]
     }
 }

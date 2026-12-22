@@ -1,0 +1,91 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Variable \$argv might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: Spyc.php
+
+		-
+			message: '#^Parameter \#2 \$indent of static method Mustangostang\\Spyc\:\:YAMLDump\(\) expects int, false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/functions.php
+
+		-
+			message: '#^Parameter \#3 \$wordwrap of static method Mustangostang\\Spyc\:\:YAMLDump\(\) expects int, false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/functions.php
+
+		-
+			message: '#^Call to function is_array\(\) with mixed will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: src/Spyc.php
+
+		-
+			message: '#^Default value of the parameter \#2 \$indent \(false\) of method Mustangostang\\Spyc\:\:YAMLDump\(\) is incompatible with type int\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: src/Spyc.php
+
+		-
+			message: '#^Default value of the parameter \#2 \$indent \(false\) of method Mustangostang\\Spyc\:\:dump\(\) is incompatible with type int\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: src/Spyc.php
+
+		-
+			message: '#^Default value of the parameter \#3 \$wordwrap \(false\) of method Mustangostang\\Spyc\:\:YAMLDump\(\) is incompatible with type int\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: src/Spyc.php
+
+		-
+			message: '#^Default value of the parameter \#3 \$wordwrap \(false\) of method Mustangostang\\Spyc\:\:dump\(\) is incompatible with type int\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: src/Spyc.php
+
+		-
+			message: '#^Method Mustangostang\\Spyc\:\:_yamlizeArray\(\) should return string but returns false\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Spyc.php
+
+		-
+			message: '#^Method Mustangostang\\Spyc\:\:clearBiggerPathValues\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: src/Spyc.php
+
+		-
+			message: '#^Method Mustangostang\\Spyc\:\:isLiteral\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: src/Spyc.php
+
+		-
+			message: '#^Negated boolean expression is always true\.$#'
+			identifier: booleanNot.alwaysTrue
+			count: 1
+			path: src/Spyc.php
+
+		-
+			message: '#^Parameter \#2 \$characters of function rtrim expects string, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Spyc.php
+
+		-
+			message: '#^Variable \$string might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/Spyc.php
+
+		-
+			message: '#^Variable \$value might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/Spyc.php

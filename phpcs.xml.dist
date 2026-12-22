@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<ruleset name="WP-CLI Spyc">
+	<description>PHP compatibility checks for wp-cli/spyc.</description>
+
+	<file>src</file>
+	<file>includes</file>
+	<file>Spyc.php</file>
+	<file>tests</file>
+
+	<arg value="ps"/>
+	<arg name="basepath" value="./"/>
+	<arg name="extensions" value="php"/>
+	<arg name="parallel" value="8"/>
+
+	<config name="testVersion" value="7.2-"/>
+
+	<rule ref="PHPCompatibility"/>
+
+	<!-- Spyc::isList() guards array_is_list() with function_exists(). -->
+	<rule ref="PHPCompatibility.FunctionUse.NewFunctions.array_is_listFound">
+		<exclude-pattern>src/Spyc\.php$</exclude-pattern>
+	</rule>
+</ruleset>
