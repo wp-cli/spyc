@@ -33,17 +33,35 @@ class DumpTest extends TestCase {
     }
 
     public function testDump() {
+      // Pre-existing round-trip failures tracked for a follow-up fix. Pin the
+      // current round-trip output so any further drift (or an accidental fix)
+      // fails loudly until the full comparison is restored.
+      // - QuotedNewLine (spyc.yaml, expected "\n"): _doLiteralBlock() dumps
+      //   "\n" as unquoted \n, which _toType() reads back as literal '\n'
+      //   since commit e0e3ff2.
+      // - one_space (indent_1.yaml, expected "By four\n  spaces"):
+      //   _doLiteralBlock() trims every line since commit 2cf269c, stripping
+      //   leading indentation inside literal blocks.
+      $known_failures = array(
+        'QuotedNewLine' => '\n',
+        'one_space'     => "By four\nspaces",
+      );
+
       foreach ($this->files_to_test as $file) {
         $yaml = spyc_load(file_get_contents($file));
         $dump = Spyc::YAMLDump ($yaml);
         $yaml_after_dump = Spyc::YAMLLoad ($dump);
-        // Pre-existing round-trip failures tracked for a follow-up fix:
-        // - QuotedNewLine (spyc.yaml): _doLiteralBlock() dumps "\n" as unquoted \n,
-        //   which _toType() reads back as literal '\n' since commit e0e3ff2.
-        // - one_space (indent_1.yaml): _doLiteralBlock() trims every line since
-        //   commit 2cf269c, stripping leading indentation inside literal blocks.
-        unset($yaml['QuotedNewLine'], $yaml_after_dump['QuotedNewLine']);
-        unset($yaml['one_space'], $yaml_after_dump['one_space']);
+        foreach ($known_failures as $key => $known_actual) {
+          if (array_key_exists($key, $yaml)) {
+            $this->assertArrayHasKey($key, $yaml_after_dump);
+            $this->assertSame(
+              $known_actual,
+              $yaml_after_dump[$key],
+              "Round-trip output for known-broken key '{$key}' changed; restore the full assertion if fixed."
+            );
+            unset($yaml[$key], $yaml_after_dump[$key]);
+          }
+        }
         $this->assertEquals ($yaml, $yaml_after_dump);
       }
 
@@ -51,20 +69,39 @@ class DumpTest extends TestCase {
     }
 
     public function testDumpWithQuotes() {
+      // Pre-existing round-trip failures tracked for a follow-up fix. Pin the
+      // current round-trip output so any further drift (or an accidental fix)
+      // fails loudly until the full comparison is restored.
+      // - NewLine (spyc.yaml, expected '\n'): setting_dump_force_quotes wraps
+      //   '\n' as "\n" without escaping the backslash, so _toType() reads it
+      //   back as a newline.
+      // - QuotedNewLine (spyc.yaml, expected "\n"): _doLiteralBlock() dumps
+      //   "\n" as unquoted \n.
+      // - one_space (indent_1.yaml, expected "By four\n  spaces"):
+      //   _doLiteralBlock() trims every line since commit 2cf269c.
+      $known_failures = array(
+        'NewLine'       => "\n",
+        'QuotedNewLine' => '\n',
+        'one_space'     => "By four\nspaces",
+      );
+
       $Spyc = new Spyc();
       $Spyc->setting_dump_force_quotes = true;
       foreach ($this->files_to_test as $file) {
         $yaml = $Spyc->load(file_get_contents($file));
         $dump = $Spyc->dump ($yaml);
         $yaml_after_dump = Spyc::YAMLLoad ($dump);
-        // Pre-existing round-trip failures tracked for a follow-up fix:
-        // - NewLine (spyc.yaml): setting_dump_force_quotes wraps '\n' as "\n"
-        //   without escaping the backslash, so _toType() reads it back as a newline.
-        // - QuotedNewLine (spyc.yaml): _doLiteralBlock() dumps "\n" as unquoted \n.
-        // - one_space (indent_1.yaml): _doLiteralBlock() trims every line.
-        unset($yaml['NewLine'], $yaml_after_dump['NewLine']);
-        unset($yaml['QuotedNewLine'], $yaml_after_dump['QuotedNewLine']);
-        unset($yaml['one_space'], $yaml_after_dump['one_space']);
+        foreach ($known_failures as $key => $known_actual) {
+          if (array_key_exists($key, $yaml)) {
+            $this->assertArrayHasKey($key, $yaml_after_dump);
+            $this->assertSame(
+              $known_actual,
+              $yaml_after_dump[$key],
+              "Round-trip output for known-broken key '{$key}' changed; restore the full assertion if fixed."
+            );
+            unset($yaml[$key], $yaml_after_dump[$key]);
+          }
+        }
         $this->assertEquals ($yaml, $yaml_after_dump);
       }
 
