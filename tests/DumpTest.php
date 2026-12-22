@@ -34,60 +34,17 @@ class DumpTest extends TestCase {
     }
 
     public function testDump(): void {
-      // Pre-existing round-trip failures tracked for a follow-up fix. Pin the
-      // current round-trip output so any further drift (or an accidental fix)
-      // fails loudly until the full comparison is restored.
-      // - QuotedNewLine (spyc.yaml, expected "\n"): _doLiteralBlock() dumps
-      //   "\n" as unquoted \n, which _toType() reads back as literal '\n'
-      //   since commit e0e3ff2.
-      // - one_space (indent_1.yaml, expected "By four\n  spaces"):
-      //   _doLiteralBlock() trims every line since commit 2cf269c, stripping
-      //   leading indentation inside literal blocks.
-      $known_failures = array(
-        'QuotedNewLine' => '\n',
-        'one_space'     => "By four\nspaces",
-      );
-
       foreach ($this->files_to_test as $file) {
         $contents = file_get_contents($file);
         $this->assertIsString($contents);
         $yaml = spyc_load($contents);
         $dump = Spyc::YAMLDump ($yaml);
         $yaml_after_dump = Spyc::YAMLLoad ($dump);
-        foreach ($known_failures as $key => $known_actual) {
-          if (array_key_exists($key, $yaml)) {
-            $this->assertArrayHasKey($key, $yaml_after_dump);
-            $this->assertSame(
-              $known_actual,
-              $yaml_after_dump[$key],
-              "Round-trip output for known-broken key '{$key}' changed; restore the full assertion if fixed."
-            );
-            unset($yaml[$key], $yaml_after_dump[$key]);
-          }
-        }
         $this->assertEquals ($yaml, $yaml_after_dump);
       }
-
-      $this->markTestIncomplete('Pre-existing round-trip failures for QuotedNewLine (spyc.yaml) and one_space (indent_1.yaml).');
     }
 
     public function testDumpWithQuotes(): void {
-      // Pre-existing round-trip failures tracked for a follow-up fix. Pin the
-      // current round-trip output so any further drift (or an accidental fix)
-      // fails loudly until the full comparison is restored.
-      // - NewLine (spyc.yaml, expected '\n'): setting_dump_force_quotes wraps
-      //   '\n' as "\n" without escaping the backslash, so _toType() reads it
-      //   back as a newline.
-      // - QuotedNewLine (spyc.yaml, expected "\n"): _doLiteralBlock() dumps
-      //   "\n" as unquoted \n.
-      // - one_space (indent_1.yaml, expected "By four\n  spaces"):
-      //   _doLiteralBlock() trims every line since commit 2cf269c.
-      $known_failures = array(
-        'NewLine'       => "\n",
-        'QuotedNewLine' => '\n',
-        'one_space'     => "By four\nspaces",
-      );
-
       $Spyc = new Spyc();
       $Spyc->setting_dump_force_quotes = true;
       foreach ($this->files_to_test as $file) {
@@ -96,21 +53,8 @@ class DumpTest extends TestCase {
         $yaml = $Spyc->load($contents);
         $dump = $Spyc->dump ($yaml);
         $yaml_after_dump = Spyc::YAMLLoad ($dump);
-        foreach ($known_failures as $key => $known_actual) {
-          if (array_key_exists($key, $yaml)) {
-            $this->assertArrayHasKey($key, $yaml_after_dump);
-            $this->assertSame(
-              $known_actual,
-              $yaml_after_dump[$key],
-              "Round-trip output for known-broken key '{$key}' changed; restore the full assertion if fixed."
-            );
-            unset($yaml[$key], $yaml_after_dump[$key]);
-          }
-        }
         $this->assertEquals ($yaml, $yaml_after_dump);
       }
-
-      $this->markTestIncomplete('Pre-existing round-trip failures for NewLine/QuotedNewLine (spyc.yaml) and one_space (indent_1.yaml).');
     }
 
     public function testDumpArrays(): void {
@@ -168,7 +112,7 @@ The trick?: >
     and the default wordwrap, 40, to 60.
 Old Dog: |
     And if you want
-    to preserve line breaks,
+     to preserve line breaks,
     go ahead!
 "key:withcolon": Should support this to
 
@@ -333,6 +277,46 @@ YAML;
       $dump = Spyc::YAMLDump(array(1, 0, 2));
       $awaiting = "---\n- 1\n- 0\n- 2\n";
       $this->assertEquals($awaiting, $dump);
+    }
+
+    public function testDumpWithForceQuotesEscapesBackslashesAndQuotes(): void {
+      $spyc = new Spyc();
+      $spyc->setting_dump_force_quotes = true;
+
+      $this->assertSame("---\nx: \"\\\\n\"\n", $spyc->dump(array('x' => '\n')));
+      $this->assertSame("---\nx: \"\\n\"\n", $spyc->dump(array('x' => "\n")));
+      $this->assertSame("---\nx: \"a\\\"b\"\n", $spyc->dump(array('x' => 'a"b')));
+
+      $values = array(
+        '\n',
+        "\n",
+        '\\\\n',
+        'a\\b',
+        'a"b',
+        'a\\"b',
+        'C:\\Users\\new',
+        'foo\\',
+        '',
+        'adjacent """" quotes.',
+      );
+      foreach ($values as $value) {
+        $dump = $spyc->dump(array('x' => $value));
+        $this->assertSame(array('x' => $value), Spyc::YAMLLoadString($dump));
+      }
+    }
+
+    public function testDumpLiteralBlockPreservesRelativeIndentation(): void {
+      $dump = Spyc::YAMLDump(array('x' => "By four\n  spaces"));
+      $this->assertSame("---\nx: |\n  By four\n    spaces\n", $dump);
+      $this->assertSame(array('x' => "By four\n  spaces"), Spyc::YAMLLoadString($dump));
+
+      $withBlank = Spyc::YAMLDump(array('x' => "  first\n \n    nested\n  last"));
+      $this->assertSame("---\nx: |\n  first\n  \n    nested\n  last\n", $withBlank);
+      $this->assertSame(array('x' => "first\n\n  nested\nlast"), Spyc::YAMLLoadString($withBlank));
+
+      $loneQuotes = Spyc::YAMLDump(array('x' => "a\n\"\n'\nb"));
+      $this->assertSame("---\nx: |\n  a\n  \"\n  '\n  b\n", $loneQuotes);
+      $this->assertSame(array('x' => "a\n\"\n'\nb"), Spyc::YAMLLoadString($loneQuotes));
     }
 
 }

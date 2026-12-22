@@ -377,12 +377,12 @@ class Spyc {
      * @param int $indent The value of the indent
      */
   private function _doLiteralBlock($value,$indent) {
-    if ($value === "\n") return '\n';
+    if ($value === "\n") return '"\n"';
     if (strpos($value, "\n") === false && strpos($value, "'") === false) {
       return sprintf ("'%s'", $value);
     }
     if (strpos($value, "\n") === false && strpos($value, '"') === false) {
-      return sprintf ('"%s"', $value);
+      return sprintf ('"%s"', str_replace('\\', '\\\\', $value));
     }
     $exploded = explode("\n",$value);
     $newValue = '|';
@@ -390,11 +390,27 @@ class Spyc {
         $newValue = $exploded[0];
         unset($exploded[0]);
     }
+    // Strip only the common leading indentation across non-empty lines so
+    // relative indentation inside literal blocks is preserved.
+    $min_indent = null;
+    foreach ($exploded as $line) {
+      if (trim($line) === '') {
+        continue;
+      }
+      $line_indent = strlen($line) - strlen(ltrim($line, " \t"));
+      if ($min_indent === null || $line_indent < $min_indent) {
+        $min_indent = $line_indent;
+      }
+    }
+    $min_indent = $min_indent ?? 0;
     $indent += $this->_dumpIndent;
     $spaces   = str_repeat(' ',$indent);
     foreach ($exploded as $line) {
-      $line = trim($line);
-      if (strpos($line, '"') === 0 && strrpos($line, '"') == (strlen($line)-1) || strpos($line, "'") === 0 && strrpos($line, "'") == (strlen($line)-1)) {
+      $line = rtrim($line);
+      if ($line !== '' && $min_indent > 0) {
+        $line = substr($line, $min_indent);
+      }
+      if (strlen($line) > 1 && (strpos($line, '"') === 0 && strrpos($line, '"') == (strlen($line)-1) || strpos($line, "'") === 0 && strrpos($line, "'") == (strlen($line)-1))) {
         $line = substr($line, 1, -1);
       }
       $newValue .= "\n" . $spaces . ($line);
@@ -419,7 +435,7 @@ class Spyc {
       $value   = ">\n".$indent.$wrapped;
     } else {
       if ($this->setting_dump_force_quotes && is_string ($value) && $value !== self::REMPTY)
-        $value = '"' . $value . '"';
+        $value = '"' . strtr($value, array('\\' => '\\\\', '"' => '\\"')) . '"';
       if (is_numeric($value) && is_string($value))
         $value = '"' . $value . '"';
     }
@@ -672,10 +688,9 @@ class Spyc {
     } while (0);
 
     if ($is_quoted) {
-      $value = str_replace('\n', "\n", $value);
       if ($first_character == "'")
         return strtr(substr ($value, 1, -1), array ('\'\'' => '\'', '\\\''=> '\''));
-      return strtr(substr ($value, 1, -1), array ('\\"' => '"', '\\\''=> '\''));
+      return strtr(substr ($value, 1, -1), array ('\\\\' => '\\', '\\n' => "\n", '\\"' => '"', '\\\'' => '\''));
     }
 
     if (strpos($value, ' #') !== false)

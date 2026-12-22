@@ -658,4 +658,29 @@ dog', $this->yaml['many_lines']);
         );
       }
     }
+
+    public function testSingleAndDoubleQuotedEscapeSequences(): void {
+      $yaml = <<<'YAML'
+single_nl: '\n'
+double_nl: "\n"
+escaped_nl: "\\n"
+backslash_then_nl: "\\\n"
+win_escaped: "C:\\Users\\new"
+win_unescaped: "C:\Users\pascal"
+escaped_backslash_quote: "a\\\"b"
+YAML;
+
+      $this->assertSame(
+        array(
+          'single_nl'               => '\n',
+          'double_nl'               => "\n",
+          'escaped_nl'              => '\n',
+          'backslash_then_nl'       => "\\\n",
+          'win_escaped'             => 'C:\\Users\\new',
+          'win_unescaped'           => 'C:\\Users\\pascal',
+          'escaped_backslash_quote' => 'a\\"b',
+        ),
+        Spyc::YAMLLoadString($yaml)
+      );
+    }
 }
