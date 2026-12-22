@@ -398,4 +398,110 @@ dog', $this->yaml['many_lines']);
       $expected = array(array(array('x')));
       $this->assertSame($expected, Spyc::YAMLLoad("- - - x"));
     }
+
+    public function testZeroMappedKeyAfterNumericKey() {
+      $yaml = "aliases:\n  2025:\n    path: /a\n  0:\n    path: /b\n  2026:\n    path: /c\n";
+      $expected = array(
+        'aliases' => array(
+          2025 => array('path' => '/a'),
+          0 => array('path' => '/b'),
+          2026 => array('path' => '/c'),
+        ),
+      );
+      $this->assertSame($expected, Spyc::YAMLLoadString($yaml));
+
+      // Quoted zero keys.
+      $doubleQuoted = "aliases:\n  2025:\n    path: /a\n  \"0\":\n    path: /b\n";
+      $singleQuoted = "aliases:\n  2025:\n    path: /a\n  '0':\n    path: /b\n";
+      $expectedQuoted = array(
+        'aliases' => array(
+          2025 => array('path' => '/a'),
+          0 => array('path' => '/b'),
+        ),
+      );
+      $this->assertSame($expectedQuoted, Spyc::YAMLLoadString($doubleQuoted));
+      $this->assertSame($expectedQuoted, Spyc::YAMLLoadString($singleQuoted));
+
+      // Root-level, nested zero keys, empty mapped value, and sequence children.
+      $root = "2025:\n  path: /a\n0:\n  1:\n    - x\n  0:\n    - z\n";
+      $this->assertSame(
+        array(
+          2025 => array('path' => '/a'),
+          0 => array(
+            1 => array('x'),
+            0 => array('z'),
+          ),
+        ),
+        Spyc::YAMLLoadString($root)
+      );
+
+      $empty = "1: a\n0:\n";
+      $this->assertSame(array(1 => 'a', 0 => ''), Spyc::YAMLLoadString($empty));
+
+      // Duplicate zero key overwrites key 0 instead of appending.
+      $duplicate = "0:\n  path: /a\n2025:\n  path: /b\n0:\n  path: /c\n";
+      $this->assertSame(
+        array(
+          0 => array('path' => '/c'),
+          2025 => array('path' => '/b'),
+        ),
+        Spyc::YAMLLoadString($duplicate)
+      );
+
+      // Anchor/alias and trailing comment on a zero mapped key.
+      $comment = "1:\n  a: 1\n0: # trailing comment\n  a: 0\n";
+      $this->assertSame(
+        array(1 => array('a' => 1), 0 => array('a' => 0)),
+        Spyc::YAMLLoadString($comment)
+      );
+
+      $alias = "base: &base\n  a: 1\nitems:\n  2:\n    a: 2\n  0: *base\n";
+      $this->assertSame(
+        array(
+          'base' => array('a' => 1),
+          'items' => array(2 => array('a' => 2), 0 => array('a' => 1)),
+        ),
+        Spyc::YAMLLoadString($alias)
+      );
+    }
+
+    public function testZeroKeyWithInlineJsonAndArrayValues() {
+      $this->assertSame(
+        array(2025 => array('path' => '/a'), 0 => array('path' => '/b')),
+        Spyc::YAMLLoadString("2025: {\"path\": \"/a\"}\n0: {\"path\": \"/b\"}\n")
+      );
+      $this->assertSame(
+        array('items' => array(2 => array('a'), 0 => array('b', 'c'))),
+        Spyc::YAMLLoadString("items:\n  2: [\"a\"]\n  0: [\"b\", \"c\"]\n")
+      );
+      $this->assertSame(
+        array(1 => array('a'), 0 => array()),
+        Spyc::YAMLLoadString("1: [\"a\"]\n0: []\n")
+      );
+      $this->assertSame(
+        array(1 => array('a'), 0 => array()),
+        Spyc::YAMLLoadString("1: [\"a\"]\n0: [ ]\n")
+      );
+      $this->assertSame(
+        array(1 => array('a' => 1), 0 => array()),
+        Spyc::YAMLLoadString("1: {\"a\": 1}\n0: {}\n")
+      );
+    }
+
+    public function testZeroKeyInMappedSequenceAndLiteralBlock() {
+      $seq = "- 1:\n    a: 1\n  0:\n    a: 0\n- 0:\n    a: 2\n";
+      $this->assertSame(
+        array(
+          array(1 => array('a' => 1), 0 => array('a' => 0)),
+          array(0 => array('a' => 2)),
+        ),
+        Spyc::YAMLLoadString($seq)
+      );
+
+      $literal = "2: first\n0: |\n  line one\n  line two\n";
+      $this->assertSame(
+        array(2 => 'first', 0 => "line one\nline two"),
+        Spyc::YAMLLoadString($literal)
+      );
+    }
 }
