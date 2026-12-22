@@ -712,20 +712,35 @@ class Spyc {
     $saved_strings = array();
     $saved_empties = array();
 
+    // Pick a prefix absent from $inline so literal tokens (such as "YAMLString"
+    // or "YAMLEmpty") never collide with placeholders, using only [A-Za-z_] so
+    // trim(), explode(','), and the inline regexes leave placeholders intact.
+    $placeholder_prefix = 'YAMLPlaceholder_';
+    while (strpos($inline, $placeholder_prefix) !== false) {
+      $placeholder_prefix .= 'x';
+    }
+    $empty_placeholder = $placeholder_prefix . 'Empty_';
+    $string_placeholder_prefix = $placeholder_prefix . 'String';
+
     // Check for empty strings
     $regex = '/("")|(\'\')/';
     if (preg_match_all($regex,$inline,$strings)) {
       $saved_empties = $strings[0];
-      $inline  = preg_replace($regex,'YAMLEmpty',$inline);
+      $inline  = preg_replace($regex, $empty_placeholder, $inline) ?? $inline;
     }
     unset($regex);
 
     // Check for strings
     $regex = '/(?:(")|(?:\'))((?(1)[^"]+|[^\']+))(?(1)"|\')/';
-    if (preg_match_all($regex,$inline,$strings)) {
-      $saved_strings = $strings[0];
-      $inline  = preg_replace($regex,'YAMLString',$inline);
-    }
+    $inline = preg_replace_callback(
+      $regex,
+      static function ($matches) use (&$saved_strings, $string_placeholder_prefix) {
+        $placeholder = $string_placeholder_prefix . count($saved_strings) . '_';
+        $saved_strings[$placeholder] = $matches[0];
+        return $placeholder;
+      },
+      $inline
+    ) ?? $inline;
     unset($regex);
 
     // echo $inline;
@@ -751,7 +766,7 @@ class Spyc {
 
     $explode = explode(',',$inline);
     $explode = array_map('trim', $explode);
-    $stringi = 0; $i = 0;
+    $i = 0;
 
     while (1) {
 
@@ -783,14 +798,8 @@ class Spyc {
     // Re-add the strings
     if (!empty($saved_strings)) {
       foreach ($explode as $key => $value) {
-        $offset = 0;
-        while (isset($saved_strings[$stringi]) && ($pos = strpos($value, 'YAMLString', $offset)) !== false) {
-          $replacement = $saved_strings[$stringi];
-          $value = substr_replace($value, $replacement, $pos, 10);
-          $explode[$key] = $value;
-          $offset = $pos + strlen($replacement);
-          unset($saved_strings[$stringi]);
-          ++$stringi;
+        if (strpos($value, $string_placeholder_prefix) !== false) {
+          $explode[$key] = strtr($value, $saved_strings);
         }
       }
     }
@@ -799,8 +808,8 @@ class Spyc {
     // Re-add the empties
     if (!empty($saved_empties)) {
       foreach ($explode as $key => $value) {
-        if (strpos($value,'YAMLEmpty') !== false) {
-          $explode[$key] = str_replace('YAMLEmpty', '', $value);
+        if (strpos($value, $empty_placeholder) !== false) {
+          $explode[$key] = str_replace($empty_placeholder, '', $value);
         }
       }
     }
@@ -813,10 +822,10 @@ class Spyc {
       if (strpos($value,'YAMLMap') !== false) {
         $finished = false; break;
       }
-      if (!empty($saved_strings) && strpos($value,'YAMLString') !== false) {
+      if (!empty($saved_strings) && strpos($value, $string_placeholder_prefix) !== false) {
         $finished = false; break;
       }
-      if (!empty($saved_empties) && strpos($value,'YAMLEmpty') !== false) {
+      if (!empty($saved_empties) && strpos($value, $empty_placeholder) !== false) {
         $finished = false; break;
       }
     }
@@ -1196,7 +1205,9 @@ class Spyc {
 
 
   private function nodeContainsGroup ($line) {
-    $symbolsForReference = 'A-Za-z0-9_\-';
+    // Exclude flow delimiters ('[' and ']') that the old 'A-z' range accidentally
+    // included, while preserving other valid YAML anchor characters it accepted.
+    $symbolsForReference = 'A-Za-z0-9_\-\^`\\\\';
     if (strpos($line, '&') === false && strpos($line, '*') === false) return false; // Please die fast ;-)
     if ($line[0] == '&' && preg_match('/^(&['.$symbolsForReference.']+)/', $line, $matches)) return $matches[1];
     if ($line[0] == '*' && preg_match('/^(\*['.$symbolsForReference.']+)/', $line, $matches)) return $matches[1];

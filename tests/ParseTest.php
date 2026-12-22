@@ -512,6 +512,12 @@ dog', $this->yaml['many_lines']);
       Spyc::YAMLLoadString("foo: *missing\n");
     }
 
+    public function testDanglingAliasThrowsException() {
+      $this->expectException(\Exception::class);
+      $this->expectExceptionMessage('Bad group name: b.');
+      Spyc::YAMLLoadString("a:\n  b: &b\n    x: 1\na: scalar\nc: *b\n");
+    }
+
     public function testAliasDoesNotLeakAcrossLoadsOnSameInstance() {
       $spyc = new Spyc();
       $this->assertSame(
@@ -570,6 +576,22 @@ dog', $this->yaml['many_lines']);
         array('foo' => array('YAMLString', 'other')),
         Spyc::YAMLLoadString("foo: ['YAMLString', 'other']\n")
       );
+      $this->assertSame(
+        array('foo' => array('YAMLString', 'a', array('b'))),
+        Spyc::YAMLLoadString("foo: [YAMLString, \"a\", [b]]\n")
+      );
+      $this->assertSame(
+        array('foo' => array('YAMLString', array(array('other')))),
+        Spyc::YAMLLoadString("foo: ['YAMLString', [['other']]]\n")
+      );
+      $this->assertSame(
+        array('foo' => array('YAMLPlaceholder_String0_', 'a')),
+        Spyc::YAMLLoadString("foo: [YAMLPlaceholder_String0_, \"a\"]\n")
+      );
+      $this->assertSame(
+        array('foo' => array('YAMLEmpty', '', '')),
+        Spyc::YAMLLoadString("foo: [YAMLEmpty, \"\", '']\n")
+      );
     }
 
     public function testTrailingLiteralBlockAtEndOfInput() {
@@ -621,5 +643,18 @@ dog', $this->yaml['many_lines']);
         array('foo' => array('*bar')),
         Spyc::YAMLLoadString("foo: [*bar]\n")
       );
+      $this->assertSame(
+        array('foo' => array('*bar')),
+        Spyc::YAMLLoadString("foo: [ *bar]\n")
+      );
+    }
+
+    public function testAnchorNamesPreservePreviouslySupportedNonFlowCharacters() {
+      foreach (array('a^b', 'a`b', 'a\\b') as $name) {
+        $this->assertSame(
+          array('base' => array('k' => 'v'), 'copy' => array('k' => 'v')),
+          Spyc::YAMLLoadString("base: &{$name}\n  k: v\ncopy: *{$name}\n")
+        );
+      }
     }
 }
