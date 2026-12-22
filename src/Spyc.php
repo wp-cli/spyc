@@ -393,16 +393,26 @@ class Spyc {
     // Strip only the common leading indentation across non-empty lines so
     // relative indentation inside literal blocks is preserved.
     $min_indent = null;
+    $first_indent = null;
     foreach ($exploded as $line) {
       if (trim($line) === '') {
         continue;
       }
       $line_indent = strlen($line) - strlen(ltrim($line, " \t"));
+      if ($first_indent === null) {
+        $first_indent = $line_indent;
+      }
       if ($min_indent === null || $line_indent < $min_indent) {
         $min_indent = $line_indent;
       }
     }
     $min_indent = $min_indent ?? 0;
+    // Without an explicit YAML indentation indicator (e.g. |2), a literal block
+    // whose first non-empty line is more indented than a later line is invalid
+    // YAML and causes loadWithSource() to strip into later lines' content.
+    if ($first_indent !== null && $first_indent > $min_indent) {
+      return '"' . strtr($value, array('\\' => '\\\\', '"' => '\\"', "\n" => '\\n')) . '"';
+    }
     $indent += $this->_dumpIndent;
     $spaces   = str_repeat(' ',$indent);
     foreach ($exploded as $line) {

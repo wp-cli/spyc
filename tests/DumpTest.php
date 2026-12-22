@@ -319,4 +319,26 @@ YAML;
       $this->assertSame(array('x' => "a\n\"\n'\nb"), Spyc::YAMLLoadString($loneQuotes));
     }
 
+    public function testDumpIndentedFirstLineUsesDoubleQuotedScalar(): void {
+      $dump = Spyc::YAMLDump(array('x' => "  first\nlast"));
+      $this->assertSame("---\nx: \"  first\\nlast\"\n", $dump);
+      $this->assertSame(array('x' => "  first\nlast"), Spyc::YAMLLoadString($dump));
+
+      $values = array(
+        "\n  first\nlast",
+        "  first\nsecond\n    third",
+        "  \"quoted\" \\n\nlast",
+        "  a: 1\nb: 2",
+        "  first # not a comment\nlast",
+        "\tfirst\nlast",
+      );
+      foreach ($values as $value) {
+        $dumped = Spyc::YAMLDump(array('x' => $value));
+        $this->assertSame(array('x' => $value), Spyc::YAMLLoadString($dumped));
+      }
+
+      $seq = Spyc::YAMLDump(array("  first\nlast"));
+      $this->assertSame(array("  first\nlast"), Spyc::YAMLLoadString($seq));
+    }
+
 }
