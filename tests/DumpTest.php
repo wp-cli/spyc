@@ -5,6 +5,7 @@ use WP_CLI\Tests\TestCase;
 
 class DumpTest extends TestCase {
 
+    /** @var array<int, string> */
     private $files_to_test = array();
 
     protected function set_up(): void {
@@ -16,13 +17,13 @@ class DumpTest extends TestCase {
       );
     }
 
-    public function testShortSyntax() {
+    public function testShortSyntax(): void {
       $dump = spyc_dump(array ('item1', 'item2', 'item3'));
       $awaiting = "- item1\n- item2\n- item3\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testDumpLargeSequenceOfMappings() {
+    public function testDumpLargeSequenceOfMappings(): void {
       $rows = array();
       $awaiting = "---\n";
       for ($i = 0; $i < 1000; $i++) {
@@ -32,7 +33,7 @@ class DumpTest extends TestCase {
       $this->assertEquals ($awaiting, Spyc::YAMLDump($rows));
     }
 
-    public function testDump() {
+    public function testDump(): void {
       // Pre-existing round-trip failures tracked for a follow-up fix. Pin the
       // current round-trip output so any further drift (or an accidental fix)
       // fails loudly until the full comparison is restored.
@@ -48,7 +49,9 @@ class DumpTest extends TestCase {
       );
 
       foreach ($this->files_to_test as $file) {
-        $yaml = spyc_load(file_get_contents($file));
+        $contents = file_get_contents($file);
+        $this->assertIsString($contents);
+        $yaml = spyc_load($contents);
         $dump = Spyc::YAMLDump ($yaml);
         $yaml_after_dump = Spyc::YAMLLoad ($dump);
         foreach ($known_failures as $key => $known_actual) {
@@ -68,7 +71,7 @@ class DumpTest extends TestCase {
       $this->markTestIncomplete('Pre-existing round-trip failures for QuotedNewLine (spyc.yaml) and one_space (indent_1.yaml).');
     }
 
-    public function testDumpWithQuotes() {
+    public function testDumpWithQuotes(): void {
       // Pre-existing round-trip failures tracked for a follow-up fix. Pin the
       // current round-trip output so any further drift (or an accidental fix)
       // fails loudly until the full comparison is restored.
@@ -88,7 +91,9 @@ class DumpTest extends TestCase {
       $Spyc = new Spyc();
       $Spyc->setting_dump_force_quotes = true;
       foreach ($this->files_to_test as $file) {
-        $yaml = $Spyc->load(file_get_contents($file));
+        $contents = file_get_contents($file);
+        $this->assertIsString($contents);
+        $yaml = $Spyc->load($contents);
         $dump = $Spyc->dump ($yaml);
         $yaml_after_dump = Spyc::YAMLLoad ($dump);
         foreach ($known_failures as $key => $known_actual) {
@@ -108,19 +113,19 @@ class DumpTest extends TestCase {
       $this->markTestIncomplete('Pre-existing round-trip failures for NewLine/QuotedNewLine (spyc.yaml) and one_space (indent_1.yaml).');
     }
 
-    public function testDumpArrays() {
+    public function testDumpArrays(): void {
       $dump = Spyc::YAMLDump(array ('item1', 'item2', 'item3'));
       $awaiting = "---\n- item1\n- item2\n- item3\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testNull() {
+    public function testNull(): void {
         $dump = Spyc::YAMLDump(array('a' => 1, 'b' => null, 'c' => 3));
         $awaiting = "---\na: 1\nb: null\nc: 3\n";
         $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testNext() {
+    public function testNext(): void {
         $array = array("aaa", "bbb", "ccc");
         #set arrays internal pointer to next element
         next($array);
@@ -129,7 +134,7 @@ class DumpTest extends TestCase {
         $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testDumpingMixedArrays() {
+    public function testDumpingMixedArrays(): void {
         $array = array();
         $array[] = 'Sequence item';
         $array['The Key'] = 'Mapped value';
@@ -171,121 +176,121 @@ YAML;
         $this->assertSame($awaiting, $yaml);
     }
 
-    public function testMixed() {
+    public function testMixed(): void {
         $dump = Spyc::YAMLDump(array(0 => 1, 'b' => 2, 1 => 3));
         $awaiting = "---\n0: 1\nb: 2\n1: 3\n";
         $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testDumpNumerics() {
+    public function testDumpNumerics(): void {
       $dump = Spyc::YAMLDump(array ('404', '405', '500'));
       $awaiting = "---\n- \"404\"\n- \"405\"\n- \"500\"\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testDumpAsterisks() {
+    public function testDumpAsterisks(): void {
       $dump = Spyc::YAMLDump(array ('*'));
       $awaiting = "---\n- '*'\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testDumpAmpersands() {
+    public function testDumpAmpersands(): void {
       $dump = Spyc::YAMLDump(array ('some' => '&foo'));
       $awaiting = "---\nsome: '&foo'\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testDumpExclamations() {
+    public function testDumpExclamations(): void {
       $dump = Spyc::YAMLDump(array ('some' => '!foo'));
       $awaiting = "---\nsome: '!foo'\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testDumpExclamations2() {
+    public function testDumpExclamations2(): void {
       $dump = Spyc::YAMLDump(array ('some' => 'foo!'));
       $awaiting = "---\nsome: foo!\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testDumpApostrophes() {
+    public function testDumpApostrophes(): void {
       $dump = Spyc::YAMLDump(array ('some' => "'Biz' pimpt bedrijventerreinen"));
       $awaiting = "---\nsome: \"'Biz' pimpt bedrijventerreinen\"\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testDumpNumericHashes() {
+    public function testDumpNumericHashes(): void {
       $dump = Spyc::YAMLDump(array ("titel"=> array("0" => "", 1 => "Dr.", 5 => "Prof.", 6 => "Prof. Dr.")));
       $awaiting = "---\ntitel:\n  0: \"\"\n  1: Dr.\n  5: Prof.\n  6: Prof. Dr.\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testEmpty() {
+    public function testEmpty(): void {
       $dump = Spyc::YAMLDump(array("foo" => array()));
       $awaiting = "---\nfoo: [ ]\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testHashesInKeys() {
+    public function testHashesInKeys(): void {
       $dump = Spyc::YAMLDump(array ('#color' => '#ffffff'));
       $awaiting = "---\n\"#color\": '#ffffff'\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testParagraph() {
+    public function testParagraph(): void {
       $dump = Spyc::YAMLDump(array ('key' => "|\n  value"));
       $awaiting = "---\nkey: |\n  value\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testParagraphTwo() {
+    public function testParagraphTwo(): void {
       $dump = Spyc::YAMLDump(array ('key' => 'Congrats, pimpt bedrijventerreinen pimpt bedrijventerreinen pimpt bedrijventerreinen!'));
       $awaiting = "---\nkey: >\n  Congrats, pimpt bedrijventerreinen pimpt\n  bedrijventerreinen pimpt\n  bedrijventerreinen!\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testString() {
+    public function testString(): void {
       $dump = Spyc::YAMLDump(array ('key' => array('key_one' => 'Congrats, pimpt bedrijventerreinen!')));
       $awaiting = "---\nkey:\n  key_one: Congrats, pimpt bedrijventerreinen!\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testStringLong() {
+    public function testStringLong(): void {
       $dump = Spyc::YAMLDump(array ('key' => array('key_one' => 'Congrats, pimpt bedrijventerreinen pimpt bedrijventerreinen pimpt bedrijventerreinen!')));
       $awaiting = "---\nkey:\n  key_one: >\n    Congrats, pimpt bedrijventerreinen pimpt\n    bedrijventerreinen pimpt\n    bedrijventerreinen!\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testStringDoubleQuote() {
+    public function testStringDoubleQuote(): void {
       $dump = Spyc::YAMLDump(array ('key' => array('key_one' =>  array('key_two' => '"Système d\'e-réservation"'))));
       $awaiting = "---\nkey:\n  key_one:\n    key_two: |\n      Système d'e-réservation\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testLongStringDoubleQuote() {
+    public function testLongStringDoubleQuote(): void {
       $dump = Spyc::YAMLDump(array ('key' => array('key_one' =>  array('key_two' => '"Système d\'e-réservation bedrijventerreinen pimpt" bedrijventerreinen!'))));
       $awaiting = "---\nkey:\n  key_one:\n    key_two: |\n      \"Système d'e-réservation bedrijventerreinen pimpt\" bedrijventerreinen!\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testStringStartingWithSpace() {
+    public function testStringStartingWithSpace(): void {
       $dump = Spyc::YAMLDump(array ('key' => array('key_one' => "    Congrats, pimpt bedrijventerreinen \n    pimpt bedrijventerreinen pimpt bedrijventerreinen!")));
       $awaiting = "---\nkey:\n  key_one: |\n    Congrats, pimpt bedrijventerreinen\n    pimpt bedrijventerreinen pimpt bedrijventerreinen!\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testPerCentOne() {
+    public function testPerCentOne(): void {
       $dump = Spyc::YAMLDump(array ('key' => "%name%, pimpts bedrijventerreinen!"));
       $awaiting = "---\nkey: '%name%, pimpts bedrijventerreinen!'\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testPerCentAndSimpleQuote() {
+    public function testPerCentAndSimpleQuote(): void {
       $dump = Spyc::YAMLDump(array ('key' => "%name%, pimpt's bedrijventerreinen!"));
       $awaiting = "---\nkey: \"%name%, pimpt's bedrijventerreinen!\"\n";
       $this->assertEquals ($awaiting, $dump);
     }
 
-    public function testPerCentAndDoubleQuote() {
+    public function testPerCentAndDoubleQuote(): void {
       $dump = Spyc::YAMLDump(array ('key' => '%name%, pimpt\'s "bed"rijventerreinen!'));
       $awaiting = "---\nkey: |\n  %name%, pimpt's \"bed\"rijventerreinen!\n";
       $this->assertEquals ($awaiting, $dump);
@@ -296,7 +301,7 @@ YAML;
      * This is a regression test for the issue where empty(0) returns true in PHP,
      * causing zero values to be incorrectly treated as empty.
      */
-    public function testDumpIntegerZero() {
+    public function testDumpIntegerZero(): void {
       $dump = Spyc::YAMLDump(array(0));
       $awaiting = "---\n- 0\n";
       $this->assertEquals($awaiting, $dump);
@@ -306,7 +311,7 @@ YAML;
      * Test that string zero values are correctly dumped.
      * This is a regression test for the issue where empty("0") returns true in PHP.
      */
-    public function testDumpStringZero() {
+    public function testDumpStringZero(): void {
       $dump = Spyc::YAMLDump(array('0'));
       $awaiting = "---\n- \"0\"\n";
       $this->assertEquals($awaiting, $dump);
@@ -315,7 +320,7 @@ YAML;
     /**
      * Test that associative arrays with zero values are correctly dumped.
      */
-    public function testDumpAssociativeZero() {
+    public function testDumpAssociativeZero(): void {
       $dump = Spyc::YAMLDump(array('key' => 0));
       $awaiting = "---\nkey: 0\n";
       $this->assertEquals($awaiting, $dump);
@@ -324,7 +329,7 @@ YAML;
     /**
      * Test that mixed arrays containing zero values are correctly dumped.
      */
-    public function testDumpMixedWithZero() {
+    public function testDumpMixedWithZero(): void {
       $dump = Spyc::YAMLDump(array(1, 0, 2));
       $awaiting = "---\n- 1\n- 0\n- 2\n";
       $this->assertEquals($awaiting, $dump);

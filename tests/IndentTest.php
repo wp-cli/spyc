@@ -5,32 +5,33 @@ use WP_CLI\Tests\TestCase;
 
 class IndentTest extends TestCase {
 
+    /** @var array<mixed> */
     protected $Y;
 
     protected function set_up(): void {
         $this->Y = Spyc::YAMLLoad(__DIR__ . '/indent_1.yaml');
     }
 
-    public function testIndent_1() {
+    public function testIndent_1(): void {
         $this->assertEquals (array ('child_1' => 2, 'child_2' => 0, 'child_3' => 1), $this->Y['root']);
     }
 
-    public function testIndent_2() {
+    public function testIndent_2(): void {
         $this->assertEquals (array ('child_1' => 1, 'child_2' => 2), $this->Y['root2']);
     }
 
-    public function testIndent_3() {
+    public function testIndent_3(): void {
         $this->assertEquals (array (array ('resolutions' => array (1024 => 768, 1920 => 1200), 'producer' => 'Nec')), $this->Y['display']);
     }
 
-    public function testIndent_4() {
+    public function testIndent_4(): void {
         $this->assertEquals (array (
             array ('resolutions' => array (1024 => 768)),
             array ('resolutions' => array (1920 => 1200)),
         ), $this->Y['displays']);
     }
 
-    public function testIndent_5() {
+    public function testIndent_5(): void {
         $this->assertEquals (array (array (
             'row' => 0,
             'col' => 0,
@@ -46,7 +47,7 @@ class IndentTest extends TestCase {
         )), $this->Y['nested_hashes_and_seqs']);
     }
 
-    public function testIndent_6() {
+    public function testIndent_6(): void {
         $this->assertEquals (array (
             'h' => array (
                 array ('a' => 'b', 'a1' => 'b1'),
@@ -55,15 +56,15 @@ class IndentTest extends TestCase {
         ), $this->Y['easier_nest']);
     }
 
-    public function testIndent_space() {
+    public function testIndent_space(): void {
         $this->assertEquals ("By four\n  spaces", $this->Y['one_space']);
     }
 
-    public function testListAndComment() {
+    public function testListAndComment(): void {
         $this->assertEquals (array ('one', 'two', 'three'), $this->Y['list_and_comment']);
     }
 
-    public function testAnchorAndAlias() {
+    public function testAnchorAndAlias(): void {
         $this->assertEquals (array ('database' => 'rails_dev', 'adapter' => 'mysql', 'host' => 'localhost'), $this->Y['development']);
         $this->assertEquals (array (1 => 'abc'), $this->Y['zzz']);
     }

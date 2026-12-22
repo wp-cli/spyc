@@ -4,7 +4,7 @@ use Mustangostang\Spyc;
 use WP_CLI\Tests\TestCase;
 
 class LoadTest extends TestCase {
-    public function testQuotes() {
+    public function testQuotes(): void {
         $test_values = array(
             "adjacent '''' \"\"\"\" quotes.",
             "adjacent '''' quotes.",
@@ -18,7 +18,7 @@ class LoadTest extends TestCase {
         }
     }
 
-    public function testLegacyClassAlias() {
+    public function testLegacyClassAlias(): void {
         require_once dirname(__DIR__) . '/Spyc.php';
         $this->assertTrue(class_exists('Spyc', false));
         $this->assertInstanceOf(Spyc::class, new \Spyc());
