@@ -231,12 +231,9 @@ class Spyc {
     // so this guard is about distinguishing "no data" (null, "", empty array) from real values.
     if ($array !== null && $array !== '' && (!is_array($array) || count($array) > 0)) {
       $array = (array)$array;
-      $previous_key = -1;
       $is_sequence = self::isList($array);
       foreach ($array as $key => $value) {
-        if (!isset($first_key)) $first_key = $key;
-        $string .= $this->_yamlize($key,$value,0,$previous_key, $first_key, $array, $is_sequence);
-        $previous_key = $key;
+        $string .= $this->_yamlize($key,$value,0, $array, $is_sequence);
       }
     }
     return $string;
@@ -249,28 +246,26 @@ class Spyc {
      * @param int|string $key The name of the key
      * @param mixed $value The value of the item
      * @param int $indent The indent of the current node
-     * @param int|string $previous_key
-     * @param int|string $first_key
      * @param array<mixed>|null $source_array
      * @param bool|null $is_sequence
      */
-  private function _yamlize($key,$value,$indent, $previous_key = -1, $first_key = 0, $source_array = null, $is_sequence = null) {
+  private function _yamlize($key,$value,$indent, $source_array = null, $is_sequence = null) {
     if(is_object($value)) $value = (array)$value;
     if (is_array($value)) {
       // Since $value is already an array, empty($value) and count($value) === 0 are equivalent.
       // We use count($value) === 0 here for explicitness and consistency with the logic in dump().
       if (count($value) === 0)
-        return $this->_dumpNode($key, array(), $indent, $previous_key, $first_key, $source_array, $is_sequence);
+        return $this->_dumpNode($key, array(), $indent, $source_array, $is_sequence);
       // It has children.  What to do?
       // Make it the right kind of item
-      $string = $this->_dumpNode($key, self::REMPTY, $indent, $previous_key, $first_key, $source_array, $is_sequence);
+      $string = $this->_dumpNode($key, self::REMPTY, $indent, $source_array, $is_sequence);
       // Add the indent
       $indent += $this->_dumpIndent;
       // Yamlize the array
       $string .= $this->_yamlizeArray($value,$indent);
     } else {
       // It doesn't have children.  Yip.
-      $string = $this->_dumpNode($key, $value, $indent, $previous_key, $first_key, $source_array, $is_sequence);
+      $string = $this->_dumpNode($key, $value, $indent, $source_array, $is_sequence);
     }
     return $string;
   }
@@ -284,12 +279,9 @@ class Spyc {
      */
   private function _yamlizeArray($array,$indent) {
     $string = '';
-    $previous_key = -1;
     $is_sequence = self::isList($array);
     foreach ($array as $key => $value) {
-      if (!isset($first_key)) $first_key = $key;
-      $string .= $this->_yamlize($key, $value, $indent, $previous_key, $first_key, $array, $is_sequence);
-      $previous_key = $key;
+      $string .= $this->_yamlize($key, $value, $indent, $array, $is_sequence);
     }
     return $string;
   }
@@ -301,12 +293,10 @@ class Spyc {
      * @param int|string $key The name of the key
      * @param mixed $value The value of the item
      * @param int $indent The indent of the current node
-     * @param int|string $previous_key
-     * @param int|string $first_key
      * @param array<mixed>|null $source_array
      * @param bool|null $is_sequence
      */
-  private function _dumpNode($key, $value, $indent, $previous_key = -1, $first_key = 0, $source_array = null, $is_sequence = null) {
+  private function _dumpNode($key, $value, $indent, $source_array = null, $is_sequence = null) {
     // do some folding here, for blocks
     if (is_string ($value) && ((strpos($value,"\n") !== false || strpos($value,": ") !== false || strpos($value,"- ") !== false ||
       strpos($value,"*") !== false || strpos($value,"#") !== false || strpos($value,"<") !== false || strpos($value,">") !== false || strpos ($value, '%') !== false || strpos ($value, '  ') !== false ||
@@ -653,11 +643,9 @@ class Spyc {
     $line = trim($line);
     if (!$line) return array();
 
-    $array = array();
-
     $group = $this->nodeContainsGroup($line);
     if ($group) {
-      $this->addGroup($line, $group);
+      $this->addGroup($group);
       $line = $this->stripGroup ($line, $group);
     }
 
@@ -895,7 +883,7 @@ class Spyc {
     }
 
     $finished = true;
-    foreach ($explode as $key => $value) {
+    foreach ($explode as $value) {
       if (strpos($value,'YAMLSeq') !== false) {
         $finished = false; break;
       }
@@ -1309,7 +1297,6 @@ class Spyc {
    */
   private function returnKeyValuePair ($line) {
     $array = array();
-    $key = '';
     if (strpos ($line, ': ')) {
       // It's a key/value pair most likely
       // If the key is in double quotes pull it out
@@ -1386,11 +1373,10 @@ class Spyc {
   }
 
   /**
-   * @param string $line
    * @param string $group
    * @return void
    */
-  private function addGroup ($line, $group) {
+  private function addGroup ($group) {
     if ($group[0] == '&') $this->_containsGroupAnchor = substr ($group, 1);
     if ($group[0] == '*') $this->_containsGroupAlias = substr ($group, 1);
     //print_r ($this->path);
