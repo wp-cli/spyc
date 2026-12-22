@@ -1059,6 +1059,7 @@ class Spyc {
     $this->checkKeysInValue($line);
     $array = array();
     $key         = self::unquote (trim(substr($line,0,-1)));
+    if ($key === '0') $key = '__!YAMLZero';
     $array[$key] = '';
     return $array;
   }
@@ -1107,8 +1108,8 @@ class Spyc {
       // Set the type of the value.  Int, string, etc
       if ( ! is_array( $value ) ) {
         $value = $this->_toType($value);
-        if ($key === '0') $key = '__!YAMLZero';
       }
+      if ($key === '0') $key = '__!YAMLZero';
       $array[$key] = $value;
     } else {
       $array = array ($line);

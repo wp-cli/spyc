@@ -74,5 +74,19 @@ class RoundTripTest extends PHPUnit_Framework_TestCase {
         $d = Spyc::YAMLDump($c);        // Re-dump the data
         $this->assertSame($b, $d);
     }
+
+    public function testZeroKeyAfterNumericKey() {
+        $data = array(
+            'aliases' => array(
+                2025 => array('path' => '/a'),
+                0 => array('path' => '/b'),
+            ),
+            'empty' => array(
+                1 => array('a'),
+                0 => array(),
+            ),
+        );
+        $this->assertSame($data, Spyc::YAMLLoad(Spyc::YAMLDump($data)));
+    }
    
 }
