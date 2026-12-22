@@ -37,14 +37,12 @@ class RoundTripTest extends TestCase {
     }
 
     public function testNewLines(): void {
-      // Pin the current broken output (expected: array('x' => "\n")) so any
-      // drift or fix fails loudly until the original assertion is restored.
-      $this->assertSame(
-        array('x' => '\n'),
-        roundTrip("\n"),
-        'Round-trip output for "\n" changed; restore the original assertion if fixed.'
-      );
-      $this->markTestIncomplete('Pre-existing failure: _doLiteralBlock() dumps "\n" as unquoted \n, which loads back as literal \'\\n\' since commit e0e3ff2.');
+      $this->assertSame(array('x' => "\n"), roundTrip("\n"));
+      $this->assertSame(array('x' => '\n'), roundTrip('\n'));
+      $this->assertSame(array('x' => 'foo: \n'), roundTrip('foo: \n'));
+      $this->assertSame(array('x' => "it's \\n"), roundTrip("it's \\n"));
+      $this->assertSame(array('x' => "it's a\\b"), roundTrip("it's a\\b"));
+      $this->assertSame(array('x' => "it's \\"), roundTrip("it's \\"));
     }
 
     public function testHashes(): void {
