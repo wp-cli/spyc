@@ -23,7 +23,8 @@ require_once dirname(__FILE__) . '/includes/functions.php';
 do {
   if (PHP_SAPI != 'cli') break;
   if (empty ($_SERVER['argc']) || $_SERVER['argc'] < 2) break;
-  if (empty ($_SERVER['PHP_SELF']) || FALSE === strpos ($_SERVER['PHP_SELF'], 'Spyc.php') ) break;
+  if (empty ($_SERVER['PHP_SELF']) || !is_string($_SERVER['PHP_SELF']) || FALSE === strpos ($_SERVER['PHP_SELF'], 'Spyc.php') ) break;
+  if (!isset($argv[1]) || !is_string($argv[1])) break;
   $file = $argv[1];
   echo json_encode (spyc_load_file ($file));
 } while (0);

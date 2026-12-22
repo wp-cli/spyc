@@ -39,6 +39,12 @@ class Spyc {
   const REMPTY = "\0\0\0\0\0";
 
   /**
+   * Maximum total number of nodes that alias references may expand to within
+   * a single YAML document, guarding against exponential alias expansion.
+   */
+  private const MAX_ALIAS_EXPANSION_NODES = 100000;
+
+  /**
    * Setting this to true will force YAMLDump to enclose any string value in
    * quotes.  False by default.
    *
@@ -47,7 +53,7 @@ class Spyc {
   public $setting_dump_force_quotes = false;
 
   /**
-   * Setting this to true will forse YAMLLoad to use syck_load function when
+   * Setting this to true will force YAMLLoad to use syck_load function when
    * possible. False by default.
    * @var bool
    */
@@ -67,6 +73,7 @@ class Spyc {
   private $result;
   private $LiteralPlaceHolder = '___YAML_Literal_Block___';
   private $SavedGroups = array();
+  private $expandedAliasNodes = 0;
   private $indent;
   /**
    * Path modifier that should be applied after adding current element.
@@ -344,6 +351,7 @@ class Spyc {
      */
   private static function isList($array) {
     if (function_exists('array_is_list')) {
+      // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.array_is_listFound -- Guarded by function_exists().
       return array_is_list($array);
     }
     return array() === $array || array_keys($array) === range(0, count($array) - 1);
@@ -482,6 +490,11 @@ class Spyc {
 
     $this->path = array();
     $this->result = array();
+    $this->SavedGroups = array();
+    $this->delayedPath = array();
+    $this->_containsGroupAnchor = false;
+    $this->_containsGroupAlias = false;
+    $this->expandedAliasNodes = 0;
 
     $cnt = count($Source);
     for ($i = 0; $i < $cnt; $i++) {
@@ -499,16 +512,18 @@ class Spyc {
         $line = rtrim ($line, $literalBlockStyle . " \n");
         $literalBlock = '';
         $line .= ' '.$this->LiteralPlaceHolder;
-        $literal_block_indent = strlen($Source[$i+1]) - strlen(ltrim($Source[$i+1]));
+        $literal_block_indent = isset($Source[$i+1])
+          ? strlen($Source[$i+1]) - strlen(ltrim($Source[$i+1]))
+          : 0;
         while (++$i < $cnt && $this->literalBlockContinues($Source[$i], $this->indent)) {
           $literalBlock = $this->addLiteralLine($literalBlock, $Source[$i], $literalBlockStyle, $literal_block_indent);
         }
         $i--;
       }
 
-      // Strip out comments
+      // Strip out comments (YAML requires whitespace before an inline '#').
       if (strpos ($line, '#')) {
-          $line = preg_replace('/\s*#([^"\']+)$/','',$line);
+          $line = preg_replace('/\s+#([^"\']+)$/','',$line) ?? $line;
       }
 
       while (++$i < $cnt && self::greedilyNeedNextLine($line)) {
@@ -673,7 +688,7 @@ class Spyc {
 
     if (is_numeric($value)) {
       if ($value === '0') return 0;
-      if (rtrim ($value, 0) === $value)
+      if (rtrim ($value, '0') === $value)
         $value = (float)$value;
       return $value;
     }
@@ -768,11 +783,14 @@ class Spyc {
     // Re-add the strings
     if (!empty($saved_strings)) {
       foreach ($explode as $key => $value) {
-        while (strpos($value,'YAMLString') !== false) {
-          $explode[$key] = preg_replace('/YAMLString/',$saved_strings[$stringi],$value, 1);
+        $offset = 0;
+        while (isset($saved_strings[$stringi]) && ($pos = strpos($value, 'YAMLString', $offset)) !== false) {
+          $replacement = $saved_strings[$stringi];
+          $value = substr_replace($value, $replacement, $pos, 10);
+          $explode[$key] = $value;
+          $offset = $pos + strlen($replacement);
           unset($saved_strings[$stringi]);
           ++$stringi;
-          $value = $explode[$key];
         }
       }
     }
@@ -781,9 +799,8 @@ class Spyc {
     // Re-add the empties
     if (!empty($saved_empties)) {
       foreach ($explode as $key => $value) {
-        while (strpos($value,'YAMLEmpty') !== false) {
-          $explode[$key] = preg_replace('/YAMLEmpty/', '', $value, 1);
-          $value = $explode[$key];
+        if (strpos($value,'YAMLEmpty') !== false) {
+          $explode[$key] = str_replace('YAMLEmpty', '', $value);
         }
       }
     }
@@ -796,10 +813,10 @@ class Spyc {
       if (strpos($value,'YAMLMap') !== false) {
         $finished = false; break;
       }
-      if (strpos($value,'YAMLString') !== false) {
+      if (!empty($saved_strings) && strpos($value,'YAMLString') !== false) {
         $finished = false; break;
       }
-      if (strpos($value,'YAMLEmpty') !== false) {
+      if (!empty($saved_empties) && strpos($value,'YAMLEmpty') !== false) {
         $finished = false; break;
       }
     }
@@ -821,15 +838,52 @@ class Spyc {
   }
 
   private function referenceContentsByAlias ($alias) {
-    do {
-      if (!isset($this->SavedGroups[$alias])) { echo "Bad group name: $alias."; break; }
-      $groupPath = $this->SavedGroups[$alias];
-      $value = $this->result;
-      foreach ($groupPath as $k) {
-        $value = $value[$k];
+    if (!isset($this->SavedGroups[$alias])) {
+      throw new \Exception("Bad group name: $alias.");
+    }
+    $groupPath = $this->SavedGroups[$alias];
+    $value = $this->result;
+    foreach ($groupPath as $k) {
+      if (!is_array($value) || !array_key_exists($k, $value)) {
+        throw new \Exception("Bad group name: $alias.");
       }
-    } while (false);
+      $value = $value[$k];
+    }
+
+    $remaining = self::MAX_ALIAS_EXPANSION_NODES - $this->expandedAliasNodes;
+    $this->expandedAliasNodes += self::countNodesUpTo($value, $remaining);
+    if ($this->expandedAliasNodes > self::MAX_ALIAS_EXPANSION_NODES) {
+      throw new \Exception('YAML alias expansion limit exceeded.');
+    }
+
     return $value;
+  }
+
+  /**
+   * Iteratively counts nodes in a value, stopping once $limit is exceeded.
+   *
+   * Using an explicit stack with an early exit avoids both call-stack overflow
+   * on deeply nested structures and traversing huge copy-on-write alias trees.
+   */
+  private static function countNodesUpTo($value, $limit) {
+    $count = 1;
+    if (!is_array($value) || $count > $limit) {
+      return $count;
+    }
+    $stack = array($value);
+    while (!empty($stack)) {
+      $current = array_pop($stack);
+      foreach ($current as $item) {
+        ++$count;
+        if ($count > $limit) {
+          return $count;
+        }
+        if (is_array($item)) {
+          $stack[] = $item;
+        }
+      }
+    }
+    return $count;
   }
 
   private function addArrayInline ($array, $indent) {
@@ -846,6 +900,12 @@ class Spyc {
   private function addArray ($incoming_data, $incoming_indent) {
 
    // print_r ($incoming_data);
+
+    if (empty ($incoming_data)) {
+      $this->_containsGroupAlias = false;
+      $this->_containsGroupAnchor = false;
+      return;
+    }
 
     if (count ($incoming_data) > 1)
       return $this->addArrayInline ($incoming_data, $incoming_indent);
@@ -874,8 +934,9 @@ class Spyc {
     }
 
     if ($this->_containsGroupAlias) {
-      $value = $this->referenceContentsByAlias($this->_containsGroupAlias);
+      $alias = $this->_containsGroupAlias;
       $this->_containsGroupAlias = false;
+      $value = $this->referenceContentsByAlias($alias);
     }
 
 
@@ -883,7 +944,9 @@ class Spyc {
     if (is_string($key) && $key == '<<') {
       if (!is_array ($_arr)) { $_arr = array (); }
 
-      $_arr = array_merge ($_arr, $value);
+      if (is_array ($value)) {
+        $_arr = array_merge ($_arr, $value);
+      }
     } else if ($key || $key === '' || $key === '0') {
       if (!is_array ($_arr))
         $_arr = array ($key=>$value);
@@ -959,7 +1022,7 @@ class Spyc {
      foreach ($lineArray as $k => $_) {
       if (is_array($_))
         $lineArray[$k] = $this->revertLiteralPlaceHolder ($_, $literalBlock);
-      else if (substr($_, -1 * strlen ($this->LiteralPlaceHolder)) == $this->LiteralPlaceHolder)
+      else if (is_string($_) && substr($_, -1 * strlen ($this->LiteralPlaceHolder)) === $this->LiteralPlaceHolder)
 	       $lineArray[$k] = rtrim ($literalBlock, " \r\n");
      }
      return $lineArray;
@@ -1008,7 +1071,7 @@ class Spyc {
 
 
   private function isArrayElement ($line) {
-    if (!$line || !is_scalar($line)) return false;
+    if (!$line || !is_string($line)) return false;
     if (substr($line, 0, 2) != '- ') return false;
     if (strlen ($line) > 3)
       if (substr($line,0,3) == '---') return false;
@@ -1133,12 +1196,12 @@ class Spyc {
 
 
   private function nodeContainsGroup ($line) {
-    $symbolsForReference = 'A-z0-9_\-';
+    $symbolsForReference = 'A-Za-z0-9_\-';
     if (strpos($line, '&') === false && strpos($line, '*') === false) return false; // Please die fast ;-)
     if ($line[0] == '&' && preg_match('/^(&['.$symbolsForReference.']+)/', $line, $matches)) return $matches[1];
     if ($line[0] == '*' && preg_match('/^(\*['.$symbolsForReference.']+)/', $line, $matches)) return $matches[1];
-    if (preg_match('/(&['.$symbolsForReference.']+)$/', $line, $matches)) return $matches[1];
-    if (preg_match('/(\*['.$symbolsForReference.']+$)/', $line, $matches)) return $matches[1];
+    if (preg_match('/\s(&['.$symbolsForReference.']+)$/', $line, $matches)) return $matches[1];
+    if (preg_match('/\s(\*['.$symbolsForReference.']+)$/', $line, $matches)) return $matches[1];
     if (preg_match ('#^\s*<<\s*:\s*(\*[^\s]+).*$#', $line, $matches)) return $matches[1];
     return false;
 

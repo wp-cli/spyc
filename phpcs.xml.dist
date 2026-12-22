@@ -15,9 +15,4 @@
 	<config name="testVersion" value="7.2-"/>
 
 	<rule ref="PHPCompatibility"/>
-
-	<!-- Spyc::isList() guards array_is_list() with function_exists(). -->
-	<rule ref="PHPCompatibility.FunctionUse.NewFunctions.array_is_listFound">
-		<exclude-pattern>src/Spyc\.php$</exclude-pattern>
-	</rule>
 </ruleset>
