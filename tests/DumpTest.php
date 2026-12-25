@@ -117,7 +117,7 @@ Old Dog: |
 "key:withcolon": Should support this to
 
 YAML;
-        $this->assertSame($awaiting, $yaml);
+        $this->assertSame(str_replace("\r\n", "\n", $awaiting), $yaml);
     }
 
     public function testMixed(): void {
