@@ -282,22 +282,7 @@ class ParseTest extends TestCase {
     }
 
     public function testManyNewlines(): void {
-      $this->assertSame ('A quick
-fox
-
-
-jumped
-over
-
-
-
-
-
-a lazy
-
-
-
-dog', $this->yaml['many_lines']);
+      $this->assertSame ("A quick\nfox\n\n\njumped\nover\n\n\n\n\n\na lazy\n\n\n\ndog", $this->yaml['many_lines']);
     }
 
     public function testWerte(): void {
